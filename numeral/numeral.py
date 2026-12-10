@@ -88,6 +88,16 @@ _ROMAN_MINUS = '-'
 _ROMAN_MAX_CONSECUTIVE = {True: 4, False: 3}  # key -> `only_additive` option
 _ROMAN_STRICT_REGEX = \
     r'^M{0,3}(CM|CD|D?C{0,3})(XC|XL|L?X{0,3})(IX|IV|V?I{0,3})$'
+# subtractive pairs used to keep the representation formally valid,
+# i.e. avoid wrapping on the repeat cap into a non-canonical form
+_ROMAN_SUBTRACTIVE = collections.OrderedDict((
+    ('ⅩⅬ', 40), ('ⅩⅭ', 90), ('ⅭⅮ', 400), ('ⅭⅯ', 900)))
+# symbol listings (value -> symbol) in decreasing order for `int2roman()`
+_ROMAN_STANDARD_R = collections.OrderedDict(sorted(
+    list(_ROMAN_UNICODE_R.items())
+    + [(v, k) for k, v in _ROMAN_SUBTRACTIVE.items()],
+    reverse=True))
+_ROMAN_ADDITIVE_R = collections.OrderedDict(_ROMAN_UNICODE_R)
 
 # ======================================================================
 ROMAN_ALTERNATIVES = (('Ⅵ', 'ↅ'), ('Ⅼ', 'ↆ'), ('Ⅿ', 'ↀ'))
@@ -381,17 +391,19 @@ def int2roman(
         >>> [int2roman(i) for i in range(13, 23)]
         ['ⅩⅢ', 'ⅩⅣ', 'ⅩⅤ', 'ⅩⅥ', 'ⅩⅦ', 'ⅩⅧ', 'ⅩⅨ', 'ⅩⅩ', 'ⅩⅪ', 'ⅩⅫ']
         >>> [int2roman(i) for i in [44, 51, 62, 73, 84, 95, 99]]
-        ['ⅩⅬⅣ', 'ⅬⅠ', 'ⅬⅫ', 'ⅬⅩⅩⅢ', 'ⅬⅩⅩⅩⅣ', 'ⅬⅩⅬⅤ', 'ⅬⅩⅬⅨ']
+        ['ⅩⅬⅣ', 'ⅬⅠ', 'ⅬⅫ', 'ⅬⅩⅩⅢ', 'ⅬⅩⅩⅩⅣ', 'ⅩⅭⅤ', 'ⅩⅭⅨ']
+        >>> [int2roman(i, only_ascii=True) for i in [90, 900, 999, 1989, 3999]]
+        ['XC', 'CM', 'CMXCIX', 'MCMLXXXIX', 'MMMCMXCIX']
         >>> [int2roman(i) for i in range(1666, 3999, 517)]
         ['ⅯⅮⅭⅬⅩⅥ', 'ⅯⅯⅭⅬⅩⅩⅩⅢ', 'ⅯⅯⅮⅭⅭ', 'ⅯⅯⅯⅭⅭⅩⅦ', 'ⅯⅯⅯⅮⅭⅭⅩⅩⅩⅣ']
         >>> [int2roman(i) for i in range(-1666, 1666, 639)]
-        ['-ⅯⅮⅭⅬⅩⅥ', '-ⅯⅩⅩⅦ', '-ⅭⅭⅭⅬⅩⅩⅩⅧ', 'ⅭⅭⅬⅠ', 'ⅮⅭⅭⅭⅬⅩⅬ', 'ⅯⅮⅩⅩⅨ']
+        ['-ⅯⅮⅭⅬⅩⅥ', '-ⅯⅩⅩⅦ', '-ⅭⅭⅭⅬⅩⅩⅩⅧ', 'ⅭⅭⅬⅠ', 'ⅮⅭⅭⅭⅩⅭ', 'ⅯⅮⅩⅩⅨ']
         >>> [int2roman(k * 10 ** i) for i in range(3, 6) for k in [4, 5, 10]]
         ['Ⅿↁ', 'ↁ', 'ↂ', 'ↂↇ', 'ↇ', 'ↈ', 'ↈↇↃ', 'ↇↃ', 'ⅭↈↃ']
         >>> [int2roman(2 ** i) for i in range(14, 17)]
         ['ↂↁⅯⅭⅭⅭⅬⅩⅩⅩⅣ', 'ↂↂↂⅯⅯⅮⅭⅭⅬⅩⅧ', 'ↇↂↁⅮⅩⅩⅩⅥ']
         >>> [int2roman(i, only_ascii=True) for i in [1666, 3999, 4000, 189000]]
-        ['MDCLXVI', 'MMMDCDLXLIX', 'MDO', 'CCCDOODOOCCDOCCDOCCDODOMDO']
+        ['MDCLXVI', 'MMMCMXCIX', 'MDO', 'CCCDOODOOCCDOCCDOCCDODOMDO']
         >>> [int2roman(i, only_additive=True) for i in [4, 49, 949, 9494]]
         ['ⅡⅡ', 'ⅩⅩⅩⅩⅦⅡ', 'ⅮⅭⅭⅭⅭⅩⅩⅩⅩⅦⅡ', 'ↁⅯⅯⅯⅯⅭⅭⅭⅭⅬⅩⅩⅩⅩⅡⅡ']
         >>> [int2roman(i, extended=False) for i in range(3995, 4001)]
@@ -399,9 +411,9 @@ def int2roman(
             ...
         ValueError: `4000` needs `extended` option
         >>> [int2roman(i, uppercase=False) for i in range(1666, 5000, 631)]
-        ['ⅿⅾⅽⅼⅹⅵ', 'ⅿⅿⅽⅽⅼⅹⅼⅶ', 'ⅿⅿⅾⅽⅾⅹⅹⅷ', 'ⅿⅿⅿⅾⅼⅸ', 'ⅿⅾↄⅽⅼⅹⅼ', 'ⅿⅾↄⅾⅽⅽⅽⅹⅺ']
+        ['ⅿⅾⅽⅼⅹⅵ', 'ⅿⅿⅽⅽⅹⅽⅶ', 'ⅿⅿⅽⅿⅹⅹⅷ', 'ⅿⅿⅿⅾⅼⅸ', 'ⅿⅾↄⅽⅹⅽ', 'ⅿⅾↄⅾⅽⅽⅽⅹⅺ']
         >>> [int2roman(i, claudian=True) for i in [1666, 3999, 4000, 189000]]
-        ['ⅯⅮⅭⅬⅩⅥ', 'ⅯⅯⅯⅮⅭⅮⅬⅩⅬⅨ', 'ⅯⅮↃ', 'ⅭⅭↀↃↃⅮↃↃⅭↀↃⅭↀↃⅭↀↃⅮↃⅯⅮↃ']
+        ['ⅯⅮⅭⅬⅩⅥ', 'ⅯⅯⅯⅭⅯⅩⅭⅨ', 'ⅯⅮↃ', 'ⅭⅭↀↃↃⅮↃↃⅭↀↃⅭↀↃⅭↀↃⅮↃⅯⅮↃ']
         >>> [int2roman(i, alternatives=ROMAN_ALTERNATIVES)
         ...  for i in [6, 50, 1000, 56, 1006, 1050, 1056, 1057]]
         ['ↅ', 'ↆ', 'ↀ', 'ↆↅ', 'ↀↅ', 'ↀↆ', 'ↀↆↅ', 'ↀↆⅦ']
@@ -427,13 +439,15 @@ def int2roman(
         else:
             raise ValueError('`{}` needs `extended` option'.format(num))
     else:  # handles positive integers
+        # use the canonical subtractive pairs unless only-additive is set
+        roman_items = _ROMAN_ADDITIVE_R if only_additive else _ROMAN_STANDARD_R
         last_key, prev_key = None, None
         consecutive = 0
         max_standard = max(_ROMAN_UNICODE_R.keys())
         compound_over10 = (11, 12)
         while num > 0:
             if num < max_standard * (max_consecutive + 1):
-                for val, key in _ROMAN_UNICODE_R.items():
+                for val, key in roman_items.items():
                     if val and num - val >= 0 and val not in compound_over10:
                         if key == last_key:
                             consecutive += 1
@@ -545,6 +559,12 @@ def roman2int(
         NotImplementedError: Cannot parse large numbers yet!
         >>> all(i == roman2int(int2roman(i)) for i in range(-3999, 4000, 7))
         True
+        >>> all(i == roman2int(int2roman(i), strict=True)
+        ...     for i in range(1, 4000))
+        True
+        >>> all(i == roman2int(int2roman(i, alternatives=ROMAN_ALTERNATIVES))
+        ...     for i in range(1, 4000))
+        True
         >>> all(i == roman2int(int2roman(i)) for i in range(1666, 10000, 973))
         Traceback (most recent call last):
             ...
@@ -556,8 +576,10 @@ def roman2int(
         text = text[1:]
     else:
         sign = 1
-    text = _multi_replace(text, _ROMAN_UNICODE_TO_ASCII)
+    # undo the alternative symbols before normalizing to ASCII, otherwise
+    # e.g. `ↀ` would be normalized to `CD` (400) instead of `M` (1000)
     text = _multi_replace(text, tuple([(i, j) for j, i in ROMAN_ALTERNATIVES]))
+    text = _multi_replace(text, _ROMAN_UNICODE_TO_ASCII)
     valid_chars = set(''.join([a for u, a in _ROMAN_UNICODE_TO_ASCII]))
     if set(text).issubset(valid_chars):
         num = 0
