@@ -38,7 +38,7 @@ echo -e "${CHANGELOG} successfully created."
 
 # ======================================================================
 title "Create package"
-python setup.py bdist_wheel --universal
+python3 -m build
 
 
 # ======================================================================
@@ -92,5 +92,5 @@ if [ "$NUM_DISTS_FILES" -gt 1 ]; then
 fi
 
 if [ "$NUM_DISTS_FILES" -eq 1 ] || [ -z $ONLY_LAST ] || [ $ONLY_LAST = "yes" ]; then
-    twine_upload "${DISTS_FILES[${#DIST_FILES[@]} - 1]}"
+    twine_upload "${DISTS_FILES[${#DISTS_FILES[@]} - 1]}"
 fi
